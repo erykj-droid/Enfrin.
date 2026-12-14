@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ENFRIN ONLINE</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Courier New', monospace; }
+  body { margin: 0; background: #0a0a0a; color: #00ff66; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+  h1 { font-size: 42px; letter-spacing: 6px; text-shadow: 0 0 10px #00ff66; margin: 10px 0; }
+  .box { border: 2px solid #00ff66; padding: 20px; text-align: center; background: #111; max-width: 90%; }
+  input, button { background: #000; color: #00ff66; border: 2px solid #00ff66; padding: 10px 15px; font-size: 16px; margin: 5px; cursor: pointer; }
+  button:active { background: #00ff66; color: #000; }
+  button:disabled { border-color: #444; color: #444; }
+  canvas { border: 3px solid #00ff66; background: #000; max-width: 100%; max-height: 60vh; }
+  #controls { display: none; width: 100%; max-width: 800px; justify-content: space-between; padding: 10px 20px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 55px); grid-template-rows: repeat(2, 55px); gap: 5px; }
+  .action-btns { display: flex; gap: 15px; align-items: center; }
+  .btn-ctrl { width: 100%; height: 100%; font-size: 20px; font-weight: bold; border-radius: 8px; touch-action: manipulation; }
+  .btn-big { width: 85px; height: 85px; border-radius: 50%; font-size: 14px; font-weight: bold; touch-action: manipulation; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="box">
+  <h1>ENFRIN</h1>
+  <p>WPISZ SWÓJ NICK:</p>
+  <input type="text" id="nickInput" placeholder="Twój nick..." maxlength="15">
+  <br>
+  <button onclick="login()">WEJDŹ DO GRY</button>
+</div>
+
+<div id="lobbyScreen" class="box" style="display:none;">
+  <h1>ENFRIN</h1>
+  <p>GRACZ: <b id="lblNick"></b> | PORTFEL: <b id="lblWallet">2000</b></p>
+  <p>SERIA WYGRANYCH: <b id="lblStreak">0</b> / 3 (+200 BONUS)</p>
+  <button onclick="claimDaily()">ODBIERZ DZIENNY BONUS (+5)</button>
+  <hr style="border-color:#00ff66;">
+  <p>WYBIERZ STAWKĘ MECZU ONLINE:</p>
+  <button onclick="findMatch(1)">1</button>
+  <button onclick="findMatch(3)">3</button>
+  <button onclick="findMatch(5)">5</button>
+  <button onclick="findMatch(10)">10</button>
+  <button onclick="findMatch(50)">50</button>
+  <p id="statusMsg" style="color:#ffcc00;"></p>
+</div>
+
+<canvas id="gameCanvas" width="800" height="500" style="display:none;"></canvas>
+
+<div id="controls">
+  <div class="dpad">
+    <div></div><button class="btn-ctrl" id="btnUp">▲</button><div></div>
+    <button class="btn-ctrl" id="btnLeft">◀</button><button class="btn-ctrl" id="btnDown">▼</button><button class="btn-ctrl" id="btnRight">▶</button>
+  </div>
+  <div class="action-btns">
+    <button class="btn-big" id="btnShield" style="border-color:#00ccff; color:#00ccff;">TARCZA</button>
+    <button class="btn-big" id="btnShoot" style="border-color:#ff3333; color:#ff3333;">STRZAŁ</button>
+  </div>
+</div>
+
+<script>
+const socket = io();
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let mySide = 'left';
+const input = { up: false, down: false, left: false, right: false };
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBeep(freq, dur) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function login() {
+  const nick = document.getElementById('nickInput').value;
+  socket.emit('login', nick);
+}
+
+function claimDaily() { socket.emit('claimDaily'); }
+function findMatch(bet) { socket.emit('findMatch', bet); }
+
+socket.on('userData', (u) => {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('lobbyScreen').style.display = 'block';
+  document.getElementById('lblNick').innerText = u.nick;
+  document.getElementById('lblWallet').innerText = u.wallet;
+  document.getElementById('lblStreak').innerText = u.streak % 3;
+});
+
+socket.on('info', (msg) => { document.getElementById('statusMsg').innerText = msg; });
+socket.on('waiting', (bet) => { document.getElementById('statusMsg').innerText = 'Szukam przeciwnika o stawkę ' + bet + '...'; });
+
+socket.on('matchStart', (data) => {
+  mySide = data.side;
+  document.getElementById('lobbyScreen').style.display = 'none';
+  canvas.style.display = 'block';
+  document.getElementById('controls').style.display = 'flex';
+  playBeep(600, 0.2);
+});
+
+socket.on('matchEnd', (data) => {
+  alert('KONIEC MECZU! Wygrywa: ' + data.winner);
+  canvas.style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  document.getElementById('lobbyScreen').style.display = 'block';
+  document.getElementById('statusMsg').innerText = '';
+  document.getElementById('lblWallet').innerText = data.userData.wallet;
+  document.getElementById('lblStreak').innerText = data.userData.streak % 3;
+});
+
+function bindBtn(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', (e) => { e.preventDefault(); input[key] = true; socket.emit('input', input); });
+  el.addEventListener('touchend', (e) => { e.preventDefault(); input[key] = false; socket.emit('input', input); });
+  el.addEventListener('mousedown', () => { input[key] = true; socket.emit('input', input); });
+  el.addEventListener('mouseup', () => { input[key] = false; socket.emit('input', input); });
+}
+bindBtn('btnUp', 'up'); bindBtn('btnDown', 'down'); bindBtn('btnLeft', 'left'); bindBtn('btnRight', 'right');
+
+document.getElementById('btnShoot').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shoot'); playBeep(300, 0.08); });
+document.getElementById('btnShoot').addEventListener('mousedown', () => { socket.emit('shoot'); playBeep(300, 0.08); });
+
+document.getElementById('btnShield').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shield'); playBeep(800, 0.12); });
+document.getElementById('btnShield').addEventListener('mousedown', () => { socket.emit('shield'); playBeep(800, 0.12); });
+
+socket.on('state', (s) => {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 800, 500);
+
+  ctx.strokeStyle = '#222';
+  ctx.beginPath(); ctx.moveTo(400, 0); ctx.lineTo(400, 500); ctx.stroke();
+
+  ctx.fillStyle = '#333'; ctx.fillRect(20, 15, 300, 20); ctx.fillRect(480, 15, 300, 20);
+  ctx.fillStyle = s.p1.color; ctx.fillRect(20, 15, (s.p1.hp / 70) * 300, 20);
+  ctx.fillStyle = s.p2.color; ctx.fillRect(480 + (300 - (s.p2.hp / 70) * 300), 15, (s.p2.hp / 70) * 300, 20);
+
+  ctx.fillStyle = '#fff'; ctx.font = '14px Courier New';
+  ctx.fillText(`${s.p1.nick} HP:${s.p1.hp} AMMO:${s.p1.ammo} TARCZE:${s.p1.shieldsLeft}`, 20, 52);
+  ctx.fillText(`${s.p2.nick} HP:${s.p2.hp} AMMO:${s.p2.ammo} TARCZE:${s.p2.shieldsLeft}`, 480, 52);
+  ctx.fillText(`CZAS: ${s.time}s`, 365, 30);
+
+  ctx.fillStyle = '#888';
+  s.obstacles.forEach(o => { if (o.hp > 0) ctx.fillRect(o.x, o.y, o.w, o.h); });
+
+  [s.p1, s.p2].forEach(p => {
+    if (p.ammoPack) {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.ammoPack.x - 10, p.ammoPack.y - 10, 20, 20);
+      ctx.fillStyle = '#000'; ctx.fillText('+3', p.ammoPack.x - 8, p.ammoPack.y + 4);
+    }
+  });
+
+  [s.p1, s.p2].forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - 15, p.y - 15, 30, 30);
+    if (p.shieldHits > 0) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = p.shieldHits;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 24, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+
+  ctx.fillStyle = '#ffff00';
+  s.bullets.forEach(b => ctx.fillRect(b.x - 4, b.y - 2, 8, 4));
+
+  ctx.fillStyle = '#ff0000';
+  s.redBalls.forEach(rb => { ctx.beginPath(); ctx.arc(rb.x, rb.y, 12, 0, Math.PI * 2); ctx.fill(); });
+});
+</script>
+</body>
+</html>
