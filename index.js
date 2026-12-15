@@ -273,4 +273,48 @@ setInterval(() => {
       });
     });
 
-    // Pociski
+    // Pociski    m.bullets = m.bullets.filter(b => {
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < 0 || b.x > MAP_W || b.y < 0 || b.y > MAP_H) return false;
+
+      for (let o of m.obstacles) {
+        if (o.hp > 0 && b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h) {
+          o.hp = Math.max(0, o.hp - 20);
+          const scale = o.hp / 100;
+          const oldW = o.w, oldH = o.h;
+          o.w = o.origW * scale;
+          o.h = o.origH * scale;
+          o.x += (oldW - o.w) / 2;
+          o.y += (oldH - o.h) / 2;
+          return false;
+        }
+      }
+
+      const target = b.owner === m.p1.id ? m.p2 : m.p1;
+      if (Math.hypot(b.x - target.x, b.y - target.y) < 20) {
+        if (target.shieldHits > 0) {
+          target.shieldHits--;
+          if (target.shieldHits === 0) target.shieldCooldownEnd = now + 15000;
+        } else {
+          target.hp -= 1;
+        }
+        return false;
+      }
+      return true;
+    });
+
+    if (m.p1.hp <= 0) return endMatch(m.id, m.p2.nick);
+    if (m.p2.hp <= 0) return endMatch(m.id, m.p1.nick);
+
+    const state = {
+      p1: m.p1, p2: m.p2, obstacles: m.obstacles,
+      bullets: m.bullets, redBalls: m.redBalls, time: Math.floor(elapsedSec)
+    };
+    io.to(m.p1.id).emit('state', state);
+    if (!m.p2.isBot) io.to(m.p2.id).emit('state', state);
+  });
+}, 1000 / 30);
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log('Serwer ENFRIN działa na porcie ' + PORT));
+
