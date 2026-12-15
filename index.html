@@ -3,59 +3,97 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ENFRIN ONLINE</title>
+<title>ENFRIN</title>
 <script src="/socket.io/socket.io.js"></script>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: 'Courier New', monospace; }
-  body { margin: 0; background: #0a0a0a; color: #00ff66; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
-  h1 { font-size: 42px; letter-spacing: 6px; text-shadow: 0 0 10px #00ff66; margin: 10px 0; }
-  .box { border: 2px solid #00ff66; padding: 20px; text-align: center; background: #111; max-width: 90%; }
-  input, button { background: #000; color: #00ff66; border: 2px solid #00ff66; padding: 10px 15px; font-size: 16px; margin: 5px; cursor: pointer; }
-  button:active { background: #00ff66; color: #000; }
-  button:disabled { border-color: #444; color: #444; }
-  canvas { border: 3px solid #00ff66; background: #000; max-width: 100%; max-height: 60vh; }
-  #controls { display: none; width: 100%; max-width: 800px; justify-content: space-between; padding: 10px 20px; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 55px); grid-template-rows: repeat(2, 55px); gap: 5px; }
-  .action-btns { display: flex; gap: 15px; align-items: center; }
-  .btn-ctrl { width: 100%; height: 100%; font-size: 20px; font-weight: bold; border-radius: 8px; touch-action: manipulation; }
-  .btn-big { width: 85px; height: 85px; border-radius: 50%; font-size: 14px; font-weight: bold; touch-action: manipulation; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  body { margin: 0; background: #f8f9fa; color: #1f2937; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 100vh; padding: 10px; overflow-x: hidden; }
+  .card { background: #fff; border-radius: 18px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 14px; width: 100%; max-width: 460px; border: 1px solid #e5e7eb; }
+  .top-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+  .logo { font-weight: 900; font-size: 20px; color: #ff477e; letter-spacing: 1px; }
+  .players-legend { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #374151; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .rules-bar { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #6b7280; margin-bottom: 10px; align-items: center; }
+  .pills-bar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .pill { background: #f3f4f6; border-radius: 20px; padding: 5px 11px; font-size: 12px; font-weight: 700; color: #111827; border: 1px solid #e5e7eb; }
+  .pill-online { color: #059669; }
+  .arena-box { background: #070b14; border-radius: 10px; overflow: hidden; border: 2px solid #1e293b; }
+  .hp-bar-wrap { display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 6px 8px; gap: 6px; }
+  .hp-track { flex: 1; height: 18px; background: #1e293b; border-radius: 4px; overflow: hidden; position: relative; border: 1px solid #334155; }
+  .hp-fill-left { height: 100%; background: linear-gradient(90deg, #2ecc71, #a3e635); transition: width 0.1s; }
+  .hp-fill-right { height: 100%; background: linear-gradient(90deg, #fb7185, #ff477e); float: right; transition: width 0.1s; }
+  .hp-label { position: absolute; top: 1px; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 1px 1px 2px #000; }
+  .timer-box { background: #000; color: #facc15; font-family: monospace; font-weight: 800; font-size: 13px; padding: 2px 7px; border-radius: 4px; border: 1px solid #854d0e; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; padding: 12px 4px; border-bottom: 1px solid #e5e7eb; }
+  .stat-title { font-size: 11px; color: #6b7280; margin-bottom: 3px; }
+  .stat-val { font-size: 14px; font-weight: 800; color: #111827; }
+  .stat-sub { font-size: 10px; color: #9ca3af; margin-top: 2px; }
+  .bet-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; gap: 8px; }
+  select, input { padding: 9px 12px; border-radius: 10px; border: 1px solid #d1d5db; font-size: 14px; font-weight: 700; background: #fff; color: #111827; }
+  select { flex: 1; }
+  .btn-row { display: flex; gap: 10px; margin-top: 6px; }
+  .btn-shield { flex: 1; background: #1e293b; color: #fff; border: none; border-radius: 25px; padding: 14px 10px; font-size: 14px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+  .btn-shield:active { background: #334155; }
+  .btn-shoot { flex: 1; background: #2563eb; color: #fff; border: none; border-radius: 25px; padding: 14px 10px; font-size: 14px; font-weight: 700; cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+  .btn-shoot:active { background: #1d4ed8; }
+  .btn-small { background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; }
+  .btn-bot { background: #fef3c7; border: 1px solid #f59e0b; color: #b45309; border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 13px; cursor: pointer; }
 </style>
 </head>
 <body>
 
-<div id="loginScreen" class="box">
-  <h1>ENFRIN</h1>
-  <p>WPISZ SWÓJ NICK:</p>
-  <input type="text" id="nickInput" placeholder="Twój nick..." maxlength="15">
+<div id="loginScreen" class="card" style="text-align:center; margin-top: 40px;">
+  <div class="logo" style="font-size:28px; margin-bottom:6px;">ENFRIN</div>
+  <p style="color:#6b7280; font-size:13px; margin-bottom:16px;">Wpisz swój nick, aby odebrać 2000 portfela</p>
+  <input type="text" id="nickInput" placeholder="Twój nick..." maxlength="15" style="width:80%; margin-bottom:12px;">
   <br>
-  <button onclick="login()">WEJDŹ DO GRY</button>
+  <button class="btn-shoot" style="width:80%;" onclick="login()">Wejdź do gry</button>
 </div>
 
-<div id="lobbyScreen" class="box" style="display:none;">
-  <h1>ENFRIN</h1>
-  <p>GRACZ: <b id="lblNick"></b> | PORTFEL: <b id="lblWallet">2000</b></p>
-  <p>SERIA WYGRANYCH: <b id="lblStreak">0</b> / 3 (+200 BONUS)</p>
-  <button onclick="claimDaily()">ODBIERZ DZIENNY BONUS (+5)</button>
-  <hr style="border-color:#00ff66;">
-  <p>WYBIERZ STAWKĘ MECZU ONLINE:</p>
-  <button onclick="findMatch(1)">1</button>
-  <button onclick="findMatch(3)">3</button>
-  <button onclick="findMatch(5)">5</button>
-  <button onclick="findMatch(10)">10</button>
-  <button onclick="findMatch(50)">50</button>
-  <p id="statusMsg" style="color:#ffcc00;"></p>
-</div>
-
-<canvas id="gameCanvas" width="800" height="500" style="display:none;"></canvas>
-
-<div id="controls">
-  <div class="dpad">
-    <div></div><button class="btn-ctrl" id="btnUp">▲</button><div></div>
-    <button class="btn-ctrl" id="btnLeft">◀</button><button class="btn-ctrl" id="btnDown">▼</button><button class="btn-ctrl" id="btnRight">▶</button>
+<div id="mainScreen" class="card" style="display:none;">
+  <div class="top-header">
+    <span class="logo">ENFRIN</span>
+    <div class="players-legend">
+      <span><i class="dot" style="background:#2ecc71;"></i><b id="lblMyName">Ja (1v1)</b></span>
+      <span><i class="dot" style="background:#ff477e;"></i><b id="lblEnemyName">Wróg</b></span>
+    </div>
   </div>
-  <div class="action-btns">
-    <button class="btn-big" id="btnShield" style="border-color:#00ccff; color:#00ccff;">TARCZA</button>
-    <button class="btn-big" id="btnShoot" style="border-color:#ff3333; color:#ff3333;">STRZAŁ</button>
+  <div class="rules-bar">
+    <span><i class="dot" style="background:#2ecc71;"></i><i class="dot" style="background:#ff477e;"></i>+3 po 50 strzałach (20s)</span>
+    <span><i class="dot" style="background:#38bdf8;"></i>Tarcza</span>
+    <span><i class="dot" style="background:#ef4444;"></i>Kula 3:00</span>
+  </div>
+  <div class="pills-bar">
+    <span class="pill pill-online">● ONLINE</span>
+    <span class="pill">Portfel: <b id="lblWallet">2000</b></span>
+    <span class="pill">Seria: <b id="lblStreak">0</b>/3 (+200)</span>
+    <button class="btn-small" onclick="claimDaily()">+5 Dzienny</button>
+  </div>
+  <div class="arena-box">
+    <div class="hp-bar-wrap">
+      <div class="hp-track"><div id="barLeft" class="hp-fill-left" style="width:100%;"></div><span id="txtLeftHp" class="hp-label" style="left:6px;">JA 70 HP</span></div>
+      <div id="lblTimer" class="timer-box">00:00</div>
+      <div class="hp-track"><div id="barRight" class="hp-fill-right" style="width:100%;"></div><span id="txtRightHp" class="hp-label" style="right:6px;">WRÓG 70 HP</span></div>
+    </div>
+    <canvas id="gameCanvas" width="800" height="480"></canvas>
+  </div>
+  <div class="stats-grid">
+    <div><div class="stat-title">Strzały (Ja : Wróg)</div><div class="stat-val" id="statAmmo">70 : 70</div><div class="stat-sub">+3 za 50 strz.</div></div>
+    <div><div class="stat-title">Tarcze</div><div class="stat-val" id="statShields">3 / 3</div><div class="stat-sub" id="statShieldCd">Gotowa</div></div>
+    <div><div class="stat-title">HP (70)</div><div class="stat-val" id="statHp">70 : 70</div></div>
+    <div><div class="stat-title">Kule / Czas</div><div class="stat-val" id="statBalls">0/3 • 00:00</div></div>
+  </div>
+  <div class="bet-row" id="lobbyControls">
+    <span style="font-size:13px; color:#4b5563; font-weight:600;">Stawka:</span>
+    <select id="betSelect"><option value="1">1</option><option value="3">3</option><option value="5">5</option><option value="10" selected>10</option><option value="50">50</option></select>
+    <button class="btn-small" style="background:#10b981; color:#fff; border:none;" onclick="startOnline()">Graj Online</button>
+    <button class="btn-bot" onclick="startBot()">🤖 BOT</button>
+  </div>
+  <div id="statusMsg" style="text-align:center; font-size:12px; color:#d97706; font-weight:700; min-height:16px;"></div>
+  <div class="btn-row">
+    <button class="btn-shield" id="btnShield">🛡️ <span id="lblBtnShield">Tarcza (3)</span></button>
+    <button class="btn-shoot" id="btnShoot">⚡ <span id="lblBtnShoot">Strzał (70)</span></button>
   </div>
 </div>
 
@@ -64,114 +102,50 @@ const socket = io();
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 let mySide = 'left';
-const input = { up: false, down: false, left: false, right: false };
+let inMatch = false;
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-function playBeep(freq, dur) {
+function playBeep(freq, dur, type = 'triangle') {
   if (audioCtx.state === 'suspended') audioCtx.resume();
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
-  osc.type = 'square';
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+  osc.type = type; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
   osc.connect(gain); gain.connect(audioCtx.destination);
   osc.start(); osc.stop(audioCtx.currentTime + dur);
 }
 
-function login() {
-  const nick = document.getElementById('nickInput').value;
-  socket.emit('login', nick);
-}
-
+function login() { socket.emit('login', document.getElementById('nickInput').value); playBeep(500, 0.1); }
 function claimDaily() { socket.emit('claimDaily'); }
-function findMatch(bet) { socket.emit('findMatch', bet); }
+function startOnline() { socket.emit('findMatch', document.getElementById('betSelect').value); }
+function startBot() { socket.emit('playBot', document.getElementById('betSelect').value); }
 
 socket.on('userData', (u) => {
   document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('lobbyScreen').style.display = 'block';
-  document.getElementById('lblNick').innerText = u.nick;
+  document.getElementById('mainScreen').style.display = 'block';
+  document.getElementById('lblMyName').innerText = `${u.nick} (1v1)`;
   document.getElementById('lblWallet').innerText = u.wallet;
   document.getElementById('lblStreak').innerText = u.streak % 3;
 });
 
 socket.on('info', (msg) => { document.getElementById('statusMsg').innerText = msg; });
-socket.on('waiting', (bet) => { document.getElementById('statusMsg').innerText = 'Szukam przeciwnika o stawkę ' + bet + '...'; });
+socket.on('waiting', (bet) => { document.getElementById('statusMsg').innerText = `Szukam rywala o stawkę ${bet}...`; });
 
 socket.on('matchStart', (data) => {
-  mySide = data.side;
-  document.getElementById('lobbyScreen').style.display = 'none';
-  canvas.style.display = 'block';
-  document.getElementById('controls').style.display = 'flex';
-  playBeep(600, 0.2);
+  mySide = data.side; inMatch = true;
+  document.getElementById('lblEnemyName').innerText = data.opponent;
+  document.getElementById('statusMsg').innerText = 'Dotknij planszy, aby lecieć w wybrane miejsce!';
+  playBeep(650, 0.15);
 });
 
 socket.on('matchEnd', (data) => {
-  alert('KONIEC MECZU! Wygrywa: ' + data.winner);
-  canvas.style.display = 'none';
-  document.getElementById('controls').style.display = 'none';
-  document.getElementById('lobbyScreen').style.display = 'block';
+  inMatch = false; playBeep(240, 0.3, 'sawtooth');
+  alert(`KONIEC MECZU! Wygrywa: ${data.winner}`);
   document.getElementById('statusMsg').innerText = '';
   document.getElementById('lblWallet').innerText = data.userData.wallet;
   document.getElementById('lblStreak').innerText = data.userData.streak % 3;
 });
 
-function bindBtn(id, key) {
-  const el = document.getElementById(id);
-  el.addEventListener('touchstart', (e) => { e.preventDefault(); input[key] = true; socket.emit('input', input); });
-  el.addEventListener('touchend', (e) => { e.preventDefault(); input[key] = false; socket.emit('input', input); });
-  el.addEventListener('mousedown', () => { input[key] = true; socket.emit('input', input); });
-  el.addEventListener('mouseup', () => { input[key] = false; socket.emit('input', input); });
-}
-bindBtn('btnUp', 'up'); bindBtn('btnDown', 'down'); bindBtn('btnLeft', 'left'); bindBtn('btnRight', 'right');
-
-document.getElementById('btnShoot').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shoot'); playBeep(300, 0.08); });
-document.getElementById('btnShoot').addEventListener('mousedown', () => { socket.emit('shoot'); playBeep(300, 0.08); });
-
-document.getElementById('btnShield').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shield'); playBeep(800, 0.12); });
-document.getElementById('btnShield').addEventListener('mousedown', () => { socket.emit('shield'); playBeep(800, 0.12); });
-
-socket.on('state', (s) => {
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 800, 500);
-
-  ctx.strokeStyle = '#222';
-  ctx.beginPath(); ctx.moveTo(400, 0); ctx.lineTo(400, 500); ctx.stroke();
-
-  ctx.fillStyle = '#333'; ctx.fillRect(20, 15, 300, 20); ctx.fillRect(480, 15, 300, 20);
-  ctx.fillStyle = s.p1.color; ctx.fillRect(20, 15, (s.p1.hp / 70) * 300, 20);
-  ctx.fillStyle = s.p2.color; ctx.fillRect(480 + (300 - (s.p2.hp / 70) * 300), 15, (s.p2.hp / 70) * 300, 20);
-
-  ctx.fillStyle = '#fff'; ctx.font = '14px Courier New';
-  ctx.fillText(`${s.p1.nick} HP:${s.p1.hp} AMMO:${s.p1.ammo} TARCZE:${s.p1.shieldsLeft}`, 20, 52);
-  ctx.fillText(`${s.p2.nick} HP:${s.p2.hp} AMMO:${s.p2.ammo} TARCZE:${s.p2.shieldsLeft}`, 480, 52);
-  ctx.fillText(`CZAS: ${s.time}s`, 365, 30);
-
-  ctx.fillStyle = '#888';
-  s.obstacles.forEach(o => { if (o.hp > 0) ctx.fillRect(o.x, o.y, o.w, o.h); });
-
-  [s.p1, s.p2].forEach(p => {
-    if (p.ammoPack) {
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.ammoPack.x - 10, p.ammoPack.y - 10, 20, 20);
-      ctx.fillStyle = '#000'; ctx.fillText('+3', p.ammoPack.x - 8, p.ammoPack.y + 4);
-    }
-  });
-
-  [s.p1, s.p2].forEach(p => {
-    ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - 15, p.y - 15, 30, 30);
-    if (p.shieldHits > 0) {
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = p.shieldHits;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 24, 0, Math.PI * 2); ctx.stroke();
-    }
-  });
-
-  ctx.fillStyle = '#ffff00';
-  s.bullets.forEach(b => ctx.fillRect(b.x - 4, b.y - 2, 8, 4));
-
-  ctx.fillStyle = '#ff0000';
-  s.redBalls.forEach(rb => { ctx.beginPath(); ctx.arc(rb.x, rb.y, 12, 0, Math.PI * 2); ctx.fill(); });
-});
-</script>
-</body>
-</html>
+function sendMove(clientX, clientY) {
+  if (!inMatch) return;
