@@ -273,7 +273,8 @@ setInterval(() => {
       });
     });
 
-    // Pociski    m.bullets = m.bullets.filter(b => {
+    // Pociski  
+    m.bullets = m.bullets.filter(b => {
       b.x += b.vx; b.y += b.vy;
       if (b.x < 0 || b.x > MAP_W || b.y < 0 || b.y > MAP_H) return false;
 
