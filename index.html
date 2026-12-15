@@ -148,4 +148,90 @@ socket.on('matchEnd', (data) => {
 });
 
 function sendMove(clientX, clientY) {
-  if (!inMatch) return;
+  if (!inMatch) return;  const rect = canvas.getBoundingClientRect();
+  socket.emit('moveTarget', {
+    x: (clientX - rect.left) * (canvas.width / rect.width),
+    y: (clientY - rect.top) * (canvas.height / rect.height)
+  });
+}
+
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); sendMove(e.touches[0].clientX, e.touches[0].clientY); });
+canvas.addEventListener('touchmove', (e) => { e.preventDefault(); sendMove(e.touches[0].clientX, e.touches[0].clientY); });
+canvas.addEventListener('mousedown', (e) => { sendMove(e.clientX, e.clientY); });
+
+document.getElementById('btnShoot').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shoot'); playBeep(360, 0.08); });
+document.getElementById('btnShoot').addEventListener('mousedown', () => { socket.emit('shoot'); playBeep(360, 0.08); });
+document.getElementById('btnShield').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('shield'); playBeep(820, 0.12); });
+document.getElementById('btnShield').addEventListener('mousedown', () => { socket.emit('shield'); playBeep(820, 0.12); });
+
+function formatTime(sec) {
+  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function drawShip(p) {
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+  ctx.strokeStyle = p.color; ctx.fillStyle = p.color + '33'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-16, -14); ctx.lineTo(-9, 0); ctx.lineTo(-16, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-8, -6); ctx.lineTo(-5, 0); ctx.lineTo(-8, 6); ctx.closePath(); ctx.stroke();
+  ctx.restore();
+  if (p.shieldHits > 0) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = p.shieldHits * 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+socket.on('state', (s) => {
+  const now = Date.now();
+  const me = mySide === 'left' ? s.p1 : s.p2;
+  const enemy = mySide === 'left' ? s.p2 : s.p1;
+  const timeStr = formatTime(s.time);
+
+  document.getElementById('barLeft').style.width = `${(me.hp / 70) * 100}%`;
+  document.getElementById('txtLeftHp').innerText = `JA ${me.hp} HP`;
+  document.getElementById('barRight').style.width = `${(enemy.hp / 70) * 100}%`;
+  document.getElementById('txtRightHp').innerText = `${enemy.nick} ${enemy.hp} HP`;
+  document.getElementById('lblTimer').innerText = timeStr;
+  document.getElementById('statAmmo').innerText = `${me.ammo} : ${enemy.ammo}`;
+  document.getElementById('statShields').innerText = `${me.shieldsLeft} / 3`;
+  document.getElementById('statHp').innerText = `${me.hp} : ${enemy.hp}`;
+  document.getElementById('statBalls').innerText = `${s.redBalls.length}/3 • ${timeStr}`;
+
+  const shieldCd = Math.max(0, Math.ceil((me.shieldCooldownEnd - now) / 1000));
+  document.getElementById('statShieldCd').innerText = me.shieldHits > 0 ? `Aktywna (${me.shieldHits})` : (shieldCd > 0 ? `Odnowa: ${shieldCd}s` : 'Gotowa');
+  document.getElementById('lblBtnShield').innerText = shieldCd > 0 ? `Tarcza (${shieldCd}s)` : `Tarcza (${me.shieldsLeft})`;
+  const shootCd = Math.max(0, 1000 - (now - me.lastShot));
+  document.getElementById('lblBtnShoot').innerText = shootCd > 0 ? `Ładuję (${(shootCd/1000).toFixed(1)}s)` : `Strzał (${me.ammo})`;
+
+  ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, 800, 480);
+  ctx.strokeStyle = '#111c33'; ctx.lineWidth = 1;
+  for (let x = 0; x <= 800; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 480); ctx.stroke(); }
+  for (let y = 0; y <= 480; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke(); }
+
+  s.obstacles.forEach(o => {
+    if (o.hp > 0) {
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.15)'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(o.x, o.y, o.w, o.h); ctx.setLineDash([]);
+      ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`${o.hp}%`, o.x + o.w / 2, o.y + o.h / 2 + 5);
+    }
+  });
+
+  [me, enemy].forEach(p => {
+    if (p.ammoPack) {
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.ammoPack.x, p.ammoPack.y, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#000'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+3', p.ammoPack.x, p.ammoPack.y + 4);
+    }
+  });
+
+  drawShip(me); drawShip(enemy);
+  s.bullets.forEach(b => { ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill(); });
+  s.redBalls.forEach(rb => {
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(rb.x, rb.y, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(rb.x, rb.y, 9, 0, Math.PI * 2); ctx.stroke();
+  });
+});
+</script>
+</body>
+</html>
+
